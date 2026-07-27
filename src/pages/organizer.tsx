@@ -116,7 +116,7 @@ export const Organizer = () => {
             {/* Header */}
             <div className="flex flex-row items-center gap-3 text-center md:mt-8">
                 <Avatar className="size-24">
-                    <Avatar.Image alt={user.fullName || user.username} src={user.profilePicUrl} />
+                    <Avatar.Image alt={user.fullName || user.username} src={user.profilePicUrl} loading="lazy" />
                     <Avatar.Fallback>
                         {(user.fullName || user.username).slice(0, 2).toUpperCase()}
                     </Avatar.Fallback>

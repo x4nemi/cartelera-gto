@@ -4,6 +4,7 @@ import { ArrowsRotateLeft, Calendar } from "@gravity-ui/icons";
 import { getOngoingLabel } from "@/utils/recurrence";
 import { useState } from "react";
 import { EventModal } from "./eventModal";
+import { initials } from "@/utils/organizer";
 
 /** Compact, image-less recurring-event card (label + title + next date) for the home row. */
 export const MiniRecurringCard = ({ event, nextLabel }: { event: PostData; nextLabel?: string | null }) => {
@@ -46,8 +47,9 @@ export const MiniRecurringCard = ({ event, nextLabel }: { event: PostData; nextL
                     <Avatar.Image
                         alt={owner?.fullName || owner?.username || "User"}
                         src={owner?.profilePicUrl}
+                        loading="lazy"
                     />
-                    <Avatar.Fallback>XL</Avatar.Fallback>
+                    <Avatar.Fallback>{initials(owner)}</Avatar.Fallback>
                 </Avatar>
                 <span className="text-sm font-medium">{owner?.fullName || owner?.username}</span>
             </Card.Footer>

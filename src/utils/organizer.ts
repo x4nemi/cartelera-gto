@@ -1,5 +1,11 @@
 import type { UserData } from "@/types";
 
+/** Two-letter avatar fallback initials from a user's display name. */
+export function initials(user?: Pick<UserData, "fullName" | "username"> | null): string {
+    if (!user) return "?";
+    return (user.fullName || user.username || "?").slice(0, 2).toUpperCase();
+}
+
 /** Coerce an external-link entry (string or `{ url }` object) to a URL string. */
 const asUrl = (e: unknown): string | null => {
     if (typeof e === "string") return e;

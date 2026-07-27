@@ -100,13 +100,17 @@ export const AzureStorageAPI = {
      * @param filename - The desired filename for the blob
      * @returns The new Azure Blob Storage URL
      */
-    async uploadImageFromUrl(imageUrl: string, filename: string): Promise<string> {
+    async uploadImageFromUrl(
+        imageUrl: string,
+        filename: string,
+        opts?: { maxSize?: number; stableName?: boolean }
+    ): Promise<string> {
         const response = await fetch(`/api/uploadImage`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({ imageUrl, filename }),
+            body: JSON.stringify({ imageUrl, filename, ...opts }),
         });
 
         if (!response.ok) {
@@ -207,7 +211,10 @@ export const CosmosAPI = {
         if (userData.profilePicUrl) {
             try {
                 const filenameHD = `${userData.username}_profile.jpg`;
-                const newImageUrlHD = await AzureStorageAPI.uploadImageFromUrl(userData.profilePicUrl, filenameHD);
+                const newImageUrlHD = await AzureStorageAPI.uploadImageFromUrl(userData.profilePicUrl, filenameHD, {
+                    maxSize: 160,
+                    stableName: true,
+                });
                 userData.profilePicUrl = newImageUrlHD;
             } catch (err) {
                 // If upload fails, log the error but continue with the original URL

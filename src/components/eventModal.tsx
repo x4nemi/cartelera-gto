@@ -7,6 +7,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { InstagramLogoIcon } from "@phosphor-icons/react";
+import { initials } from "@/utils/organizer";
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -267,8 +268,9 @@ export const EventModal = ({ event, isOpen, onOpenChange }: EventModalProps) => 
                                     <Avatar.Image
                                         alt={owner?.fullName || owner?.username || "User"}
                                         src={owner?.profilePicUrl}
+                                        loading="lazy"
                                     />
-                                    <Avatar.Fallback>XL</Avatar.Fallback>
+                                    <Avatar.Fallback>{initials(owner)}</Avatar.Fallback>
                                 </Avatar>
                                 <div className="flex flex-col">
                                     <span className="text-sm font-semibold">

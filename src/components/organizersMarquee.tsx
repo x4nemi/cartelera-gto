@@ -1,9 +1,7 @@
 import { Avatar } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { useProfiles } from "@/hooks/useProfiles";
-import type { UserData } from "@/types";
-
-const initials = (u: UserData) => (u.fullName || u.username).slice(0, 2).toUpperCase();
+import { initials } from "@/utils/organizer";
 
 export const OrganizersMarquee = () => {
     const { users, loading } = useProfiles();
@@ -22,7 +20,7 @@ export const OrganizersMarquee = () => {
                     className="marquee-chip flex shrink-0 items-center gap-2 rounded-full border border-default-200 bg-surface px-3 py-2 transition-colors hover:border-default-300"
                 >
                     <Avatar className="size-7">
-                        <Avatar.Image alt={u.fullName || u.username} src={u.profilePicUrl} />
+                        <Avatar.Image alt={u.fullName || u.username} src={u.profilePicUrl} loading="lazy" />
                         <Avatar.Fallback>{initials(u)}</Avatar.Fallback>
                     </Avatar>
                     <span className="whitespace-nowrap text-sm font-medium">

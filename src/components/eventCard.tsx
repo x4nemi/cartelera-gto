@@ -6,6 +6,7 @@ import { highlightMatch } from "@/utils/highlight";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { EventModal } from "./eventModal";
+import { initials } from "@/utils/organizer";
 
 export const EventCard = ({ event, time, highlighted, highlight, dateLabel }: { event: PostData; time?: string | null; highlighted?: boolean; highlight?: string; dateLabel?: string | null }) => {
     const isLiked = useIsLiked(event);
@@ -91,8 +92,9 @@ export const EventCard = ({ event, time, highlighted, highlight, dateLabel }: { 
                         <Avatar.Image
                             alt={owner?.fullName || owner?.username || "User"}
                             src={owner?.profilePicUrl}
+                            loading="lazy"
                         />
-                        <Avatar.Fallback>XL</Avatar.Fallback>
+                        <Avatar.Fallback>{initials(owner)}</Avatar.Fallback>
                     </Avatar>
                     <span className="text-sm font-medium">{highlightMatch(owner?.fullName || owner?.username, highlight)}</span>
                 </div>

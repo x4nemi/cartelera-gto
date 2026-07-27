@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CosmosAPI } from "@/config/apiClient";
 import { useProfiles } from "@/hooks/useProfiles";
+import { initials } from "@/utils/organizer";
 import type { PostData, UserData } from "@/types";
-
-const initials = (u: UserData) => (u.fullName || u.username).slice(0, 2).toUpperCase();
 
 const MAX_BUBBLES = 15;
 const R_MIN = 20;
@@ -45,6 +44,7 @@ export const OrganizersBubbles = () => {
     const navigate = useNavigate();
     const [counts, setCounts] = useState<Record<string, number>>({});
     const [showAll, setShowAll] = useState(false);
+    const [imgErrors, setImgErrors] = useState<Set<string>>(new Set());
 
     // Count upcoming events per organizer → bubble size.
     useEffect(() => {
@@ -190,12 +190,15 @@ export const OrganizersBubbles = () => {
                                             : "0 0 0 2px color-mix(in oklch, var(--accent) 30%, transparent)",
                                     }}
                                 >
-                                    {u.profilePicUrl ? (
+                                    {u.profilePicUrl && !imgErrors.has(u.username) ? (
                                         <img
                                             src={u.profilePicUrl}
                                             alt={u.fullName || u.username}
                                             loading="lazy"
                                             className="h-full w-full object-cover"
+                                            onError={() =>
+                                                setImgErrors((prev) => new Set(prev).add(u.username))
+                                            }
                                         />
                                     ) : (
                                         <span className="flex h-full w-full items-center justify-center text-sm font-semibold">
