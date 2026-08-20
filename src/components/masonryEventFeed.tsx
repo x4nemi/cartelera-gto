@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { useEvents } from "@/hooks/useEvents";
 import { getDisplay, capitalize } from "@/utils/postDisplay";
 import { PostData } from "@/types";
@@ -9,24 +8,7 @@ import { EventCardSkeleton } from "./eventCardSkeleton";
 export const MasonryEventFeed = () => {
     const { posts, loading, loadingMore, hasMore, loadMore } = useEvents();
 
-    // The API paginates by scan order, not event date, so a single page can mix
-    // months and a later page can backfill earlier months. "Cargar más" keeps
-    // fetching pages until none are left, so a month never shows up half-loaded.
-    // The view is frozen while that happens so cards don't reshuffle mid-fetch —
-    // it swaps to the fully-loaded list in one go once every page is in.
-    const [loadingAll, setLoadingAll] = useState(false);
-    const [frozenPosts, setFrozenPosts] = useState<PostData[] | null>(null);
-    useEffect(() => {
-        if (!loadingAll || loadingMore) return;
-        if (!hasMore) {
-            setLoadingAll(false);
-            setFrozenPosts(null);
-            return;
-        }
-        loadMore();
-    }, [loadingAll, loadingMore, hasMore, loadMore]);
-
-    const items = (frozenPosts ?? posts)
+    const items = posts
         .map((post) => ({ post, display: getDisplay(post) }))
         .filter((entry): entry is { post: PostData; display: NonNullable<ReturnType<typeof getDisplay>> } => entry.display !== null)
         .sort((a, b) => {
@@ -79,15 +61,12 @@ export const MasonryEventFeed = () => {
 
             {hasMore && !loading && (
                 <button
-                    onClick={() => {
-                        setFrozenPosts(posts);
-                        setLoadingAll(true);
-                    }}
-                    disabled={loadingAll}
-                    className="mt-4 self-center rounded-full px-5 py-2.5 text-sm font-semibold disabled:opacity-70"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    className="mt-4 self-center rounded-full px-5 py-2.5 text-sm font-semibold"
                     style={{ backgroundColor: "var(--accent-fill)", color: "var(--accent-foreground)" }}
                 >
-                    {loadingAll ? "Cargando todos los eventos..." : "Cargar más"}
+                    {loadingMore ? "Cargando..." : "Cargar más"}
                 </button>
             )}
         </div>
