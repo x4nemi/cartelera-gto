@@ -211,20 +211,20 @@ body {
     mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
 }
 
-/* Organizers bubbles — a tight cluster of avatars that gently float; bubble
-   size encodes how many events each organizer publishes. */
-@keyframes bubbleFloat {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-9px); }
+/* Organizers list — faint grid backdrop behind the panel, fading toward the edges */
+.organizers-grid {
+    background-image:
+        linear-gradient(color-mix(in oklch, var(--foreground) 8%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in oklch, var(--foreground) 8%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 40%, transparent 90%);
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 40%, transparent 90%);
 }
 
 @media (prefers-reduced-motion: reduce) {
     .marquee-track,
     .marquee-chip {
         animation: none;
-    }
-    .bubble {
-        animation: none !important;
     }
 }
 
