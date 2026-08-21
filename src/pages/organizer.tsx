@@ -1,15 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Avatar, Button, Label, Spinner, Surface } from "@heroui/react";
-import { ArrowLeft, MapPin } from "@gravity-ui/icons";
+import { Avatar, Button, Card, Chip, Label, Spinner, Surface, ToggleButton } from "@heroui/react";
+import { ArrowLeft, ArrowsRotateLeft, Calendar, Heart, HeartFill, MapPin } from "@gravity-ui/icons";
 import { InstagramLogoIcon, FacebookLogoIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 
 import type { PostData } from "@/types";
 import { EventCard } from "@/components/eventCard";
 import { EventCardSkeleton } from "@/components/eventCardSkeleton";
+import { EventModal } from "@/components/eventModal";
 import { Navbar } from "@/components/navbar";
 import { useProfile, useOrganizerEvents } from "@/hooks/useOrganizer";
-import { parseLocalDate } from "@/utils/recurrence";
+import { toggleLike, useIsLiked } from "@/hooks/useLikedEvents";
+import { getOngoingLabel, parseLocalDate } from "@/utils/recurrence";
 import {
     parseLocations,
     instagramUrl,
@@ -17,6 +19,8 @@ import {
     whatsappUrl,
     mapsUrl,
 } from "@/utils/organizer";
+
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 const isoToday = () => {
     const d = new Date();
@@ -51,6 +55,88 @@ const shortDateLabel = (event: PostData): string | null => {
     return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${d.getDate()} ${mo}`;
 };
 
+/** Full day-group header, e.g. "Viernes 21 de agosto" (desktop event list). */
+const fullDateLabel = (event: PostData): string | null => {
+    const s = primaryDateStr(event);
+    if (!s) return null;
+    const d = parseLocalDate(s.slice(0, 10));
+    if (Number.isNaN(d.getTime())) return null;
+    const wd = d.toLocaleDateString("es-MX", { weekday: "long" });
+    const mo = d.toLocaleDateString("es-MX", { month: "long" });
+    return `${capitalize(wd)} ${d.getDate()} de ${mo}`;
+};
+
+/** Compact horizontal event row for the desktop event list, grouped by day. */
+const EventRow = ({ event, time }: { event: PostData; time: string | null }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const isLiked = useIsLiked(event);
+    const { title, images, location, price, dates, endsOn } = event;
+    const ongoing = getOngoingLabel(dates, endsOn);
+    const RecurIcon = ongoing?.kind === "until" ? Calendar : ArrowsRotateLeft;
+    const subtitle = [location, price || "Gratis"].filter(Boolean).join(" · ");
+
+    return (
+        <Card
+            className="cursor-pointer flex-row items-center gap-4"
+            variant="tertiary"
+            role="button"
+            tabIndex={0}
+            onClick={() => setIsOpen(true)}
+            onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setIsOpen(true);
+                }
+            }}
+        >
+            <div className="relative size-16 shrink-0 overflow-hidden rounded-xl">
+                <img
+                    alt={title}
+                    className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+                    loading="lazy"
+                    src={images[0]}
+                />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex items-center gap-2">
+                    {time && (
+                        <span
+                            className="rounded-full px-2 py-0.5 text-xs font-bold"
+                            style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }}
+                        >
+                            {time}
+                        </span>
+                    )}
+                    {ongoing ? (
+                        <Chip
+                            variant="soft"
+                            color="accent"
+                            className="inline-flex w-fit items-center gap-1 bg-indigo-600/10 px-2 py-0.5 font-semibold text-indigo-500"
+                        >
+                            <RecurIcon className="size-3.5" />
+                            <Chip.Label className="text-xs font-semibold">{ongoing.text}</Chip.Label>
+                        </Chip>
+                    ) : (
+                        <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Una sola fecha
+                        </span>
+                    )}
+                </div>
+                <p className="truncate font-semibold">{title}</p>
+                {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
+            </div>
+            <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
+                <ToggleButton isIconOnly isSelected={isLiked} onChange={() => toggleLike(event)}>
+                    {({ isSelected: selected }) =>
+                        selected ? <HeartFill className="size-5" /> : <Heart className="size-5" />
+                    }
+                </ToggleButton>
+            </div>
+            <EventModal event={event} isOpen={isOpen} onOpenChange={setIsOpen} />
+        </Card>
+    );
+};
+
 export const Organizer = () => {
     const { username = "" } = useParams();
     const navigate = useNavigate();
@@ -59,6 +145,22 @@ export const Organizer = () => {
 
     // One combined list (one-off + recurring), sorted by their next date.
     const list = useMemo(() => [...posts].sort(byDate), [posts]);
+
+    // Desktop list: same events, grouped by day.
+    const groupedList = useMemo(() => {
+        const groups: { key: string; label: string; events: PostData[] }[] = [];
+        for (const event of list) {
+            const s = primaryDateStr(event);
+            const key = s ? s.slice(0, 10) : "sin-fecha";
+            const last = groups[groups.length - 1];
+            if (last && last.key === key) {
+                last.events.push(event);
+            } else {
+                groups.push({ key, label: fullDateLabel(event) ?? "Sin fecha", events: [event] });
+            }
+        }
+        return groups;
+    }, [list]);
 
     const locations = useMemo(() => {
         // Prefer the clean, AI-extracted address stored on the organizer.
@@ -100,7 +202,7 @@ export const Organizer = () => {
     const open = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
 
     return (
-        <div className="mx-auto min-h-dvh max-w-xl px-4 pb-28 md:pt-20">
+        <div className="mx-auto min-h-dvh max-w-xl px-4 pb-28 md:max-w-5xl md:pt-20">
             {/* Top bar (mobile only) */}
             <div className="flex items-center py-3 md:hidden">
                 <button
@@ -113,113 +215,155 @@ export const Organizer = () => {
                 </button>
             </div>
 
-            {/* Header */}
-            <div className="flex flex-row items-center gap-3 text-center md:mt-8">
-                <Avatar className="size-24">
-                    <Avatar.Image alt={user.fullName || user.username} src={user.profilePicUrl} loading="lazy" />
-                    <Avatar.Fallback>
-                        {(user.fullName || user.username).slice(0, 2).toUpperCase()}
-                    </Avatar.Fallback>
-                </Avatar>
-                <div className="flex flex-col gap-0.5 text-start">
-                    <h1 className="text-h3">{user.fullName || user.username}</h1>
-                    <span className="text-sm text-muted">@{user.username}</span>
-                    <span>
-                        <b>{list.length}</b> <span className="text-muted"> eventos activos</span>
-                    </span>
-                </div>
-            </div>
-            {user.biography && (
-                <Surface variant="secondary" className="mt-4 rounded-2xl p-4">
-                    <Label className="mb-2 text-sm font-semibold">Biografía</Label>
-                    <p className="max-w-md whitespace-pre-line text-sm leading-relaxed text-foreground/85">
-                        {user.biography}
-                    </p>
-                </Surface>
-            )}
-
-            {/* Social buttons */}
-            <div className="mt-4 flex items-center gap-2">
-                {wa ? (
-                    <Button className="flex-1" onPress={() => open(wa)}>
-                        <WhatsappLogoIcon weight="bold" />
-                        WhatsApp
-                    </Button>
-                ) : ig ? (
-                    <Button className="flex-1" onPress={() => open(ig)}>
-                        <InstagramLogoIcon weight="bold" />
-                        Instagram
-                    </Button>
-                ) : null}
-                {wa && ig && (
-                    <Button isIconOnly aria-label="Instagram" onPress={() => open(ig)}>
-                        <InstagramLogoIcon weight="bold" />
-                    </Button>
-                )}
-                {fb && (
-                    <Button isIconOnly aria-label="Facebook" onPress={() => open(fb)}>
-                        <FacebookLogoIcon weight="bold" />
-                    </Button>
-                )}
-            </div>
-
-            {/* Locations */}
-            {locations.length > 0 && (
-                <Surface
-                    variant="secondary"
-                    className="mt-4 divide-y divide-default-200 overflow-hidden rounded-2xl"
-                >
-                    {locations.map((loc) => (
-                        <div key={loc} className="flex items-center justify-between gap-3 px-4 py-3">
-                            <span className="flex items-center gap-2.5 text-sm font-medium">
-                                <MapPin className="size-4 shrink-0" style={{ color: "var(--accent)" }} />
-                                {loc}
+            <div className="md:grid md:grid-cols-[340px_1fr] md:items-start md:gap-10">
+                <aside className="md:sticky md:top-24">
+                    {/* Header */}
+                    <div className="flex flex-row items-center gap-3 text-center md:mt-0">
+                        <Avatar className="size-24">
+                            <Avatar.Image alt={user.fullName || user.username} src={user.profilePicUrl} loading="lazy" />
+                            <Avatar.Fallback>
+                                {(user.fullName || user.username).slice(0, 2).toUpperCase()}
+                            </Avatar.Fallback>
+                        </Avatar>
+                        <div className="flex flex-col gap-0.5 text-start">
+                            <h1 className="text-h3">{user.fullName || user.username}</h1>
+                            <span className="text-sm text-muted">@{user.username}</span>
+                            <span>
+                                <b>{list.length}</b> <span className="text-muted"> eventos activos</span>
                             </span>
-                            <a
-                                href={
-                                    user?.geo && loc === user?.address
-                                        ? `https://www.google.com/maps/search/?api=1&query=${user.geo.lat},${user.geo.lng}`
-                                        : mapsUrl(loc)
-                                }
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="shrink-0 text-sm font-semibold"
-                                style={{ color: "var(--accent)" }}
-                            >
-                                Cómo llegar
-                            </a>
                         </div>
-                    ))}
-                </Surface>
-            )}
-
-            {/* Section header with the nearest event's date */}
-            <div className="mt-6 flex items-baseline justify-between gap-2">
-                <h2 className="text-h3">Eventos</h2>
-            </div>
-
-            {/* Event list */}
-            <div className="mt-4 flex flex-col gap-4">
-                {loadingEvents ? (
-                    <div className="flex flex-col gap-4">
-                        {Array.from({ length: 4 }).map((_, i) => (
-                            <EventCardSkeleton key={i} />
-                        ))}
                     </div>
-                ) : list.length === 0 ? (
-                    <p className="py-10 text-center text-sm text-muted">
-                        No hay eventos.
-                    </p>
-                ) : (
-                    list.map((event) => (
-                        <EventCard
-                            key={event._id ?? event.shortCode}
-                            event={event}
-                            time={primaryTime(event)}
-                            dateLabel={shortDateLabel(event)}
-                        />
-                    ))
-                )}
+                    {user.biography && (
+                        <Surface variant="secondary" className="mt-4 rounded-2xl p-4">
+                            <Label className="mb-2 text-sm font-semibold">Biografía</Label>
+                            <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/85 md:max-w-none">
+                                {user.biography}
+                            </p>
+                        </Surface>
+                    )}
+
+                    {/* Social buttons */}
+                    <div className="mt-4 flex items-center gap-2">
+                        {wa ? (
+                            <Button className="flex-1" onPress={() => open(wa)}>
+                                <WhatsappLogoIcon weight="bold" />
+                                WhatsApp
+                            </Button>
+                        ) : ig ? (
+                            <Button className="flex-1" onPress={() => open(ig)}>
+                                <InstagramLogoIcon weight="bold" />
+                                Instagram
+                            </Button>
+                        ) : null}
+                        {wa && ig && (
+                            <Button isIconOnly aria-label="Instagram" onPress={() => open(ig)}>
+                                <InstagramLogoIcon weight="bold" />
+                            </Button>
+                        )}
+                        {fb && (
+                            <Button isIconOnly aria-label="Facebook" onPress={() => open(fb)}>
+                                <FacebookLogoIcon weight="bold" />
+                            </Button>
+                        )}
+                    </div>
+
+                    {/* Locations */}
+                    {locations.length > 0 && (
+                        <Surface
+                            variant="secondary"
+                            className="mt-4 divide-y divide-default-200 overflow-hidden rounded-2xl"
+                        >
+                            {locations.map((loc) => (
+                                <div key={loc} className="flex items-center justify-between gap-3 px-4 py-3">
+                                    <span className="flex items-center gap-2.5 text-sm font-medium">
+                                        <MapPin className="size-4 shrink-0" style={{ color: "var(--accent)" }} />
+                                        {loc}
+                                    </span>
+                                    <a
+                                        href={
+                                            user?.geo && loc === user?.address
+                                                ? `https://www.google.com/maps/search/?api=1&query=${user.geo.lat},${user.geo.lng}`
+                                                : mapsUrl(loc)
+                                        }
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="shrink-0 text-sm font-semibold"
+                                        style={{ color: "var(--accent)" }}
+                                    >
+                                        Cómo llegar
+                                    </a>
+                                </div>
+                            ))}
+                        </Surface>
+                    )}
+                </aside>
+
+                <div>
+                    {/* Section header (mobile) */}
+                    <div className="mt-6 flex items-baseline justify-between gap-2 md:hidden">
+                        <h2 className="text-h3">Eventos</h2>
+                    </div>
+
+                    {/* Section header (desktop) */}
+                    <div className="hidden items-baseline justify-between gap-2 border-b border-default-200 pb-4 md:flex">
+                        <div>
+                            <h2 className="text-h3">Eventos</h2>
+                            <p className="text-sm text-muted">Próximos y recurrentes, por fecha</p>
+                        </div>
+                    </div>
+
+                    {/* Event list (mobile) */}
+                    <div className="mt-4 flex flex-col gap-4 md:hidden">
+                        {loadingEvents ? (
+                            <div className="flex flex-col gap-4">
+                                {Array.from({ length: 4 }).map((_, i) => (
+                                    <EventCardSkeleton key={i} />
+                                ))}
+                            </div>
+                        ) : list.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-muted">No hay eventos.</p>
+                        ) : (
+                            list.map((event) => (
+                                <EventCard
+                                    key={event._id ?? event.shortCode}
+                                    event={event}
+                                    time={primaryTime(event)}
+                                    dateLabel={shortDateLabel(event)}
+                                />
+                            ))
+                        )}
+                    </div>
+
+                    {/* Event list (desktop), grouped by day */}
+                    <div className="mt-6 hidden flex-col gap-6 md:flex">
+                        {loadingEvents ? (
+                            <div className="flex flex-col gap-3">
+                                {Array.from({ length: 5 }).map((_, i) => (
+                                    <EventCardSkeleton key={i} />
+                                ))}
+                            </div>
+                        ) : groupedList.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-muted">No hay eventos.</p>
+                        ) : (
+                            groupedList.map((group) => (
+                                <div key={group.key}>
+                                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">
+                                        {group.label}
+                                    </h3>
+                                    <div className="flex flex-col gap-3">
+                                        {group.events.map((event) => (
+                                            <EventRow
+                                                key={event._id ?? event.shortCode}
+                                                event={event}
+                                                time={primaryTime(event)}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
             </div>
 
             <Navbar />
