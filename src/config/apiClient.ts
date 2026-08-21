@@ -361,6 +361,8 @@ export const CosmosAPI = {
         ownerUsername?: string;
         status?: PostStatus;
         upcoming?: boolean;
+        /** "YYYY-MM": return every matching event in that calendar month instead of paging by offset. */
+        month?: string;
     } = {}): Promise<PaginatedResponse<PostData>> {
         const params = new URLSearchParams();
         if (options.page) params.append("page", options.page.toString());
@@ -368,6 +370,7 @@ export const CosmosAPI = {
         if (options.ownerUsername) params.append("ownerUsername", options.ownerUsername);
         if (options.status) params.append("status", options.status);
         if (options.upcoming) params.append("upcoming", "true");
+        if (options.month) params.append("month", options.month);
 
         const response = await fetch(`/api/getEvents?${params.toString()}`, {
             method: "GET",
