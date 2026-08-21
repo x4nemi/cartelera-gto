@@ -17,11 +17,24 @@ export const MasonryEventFeed = () => {
             return aKey < bKey ? -1 : 1;
         });
 
+    // A single Instagram post split into several events (parentShortCode) can leave
+    // siblings pointing at the exact same poster image. This grid shows only the
+    // picture, so a repeated image reads as a broken duplicate — keep just the
+    // soonest occurrence. Other views (list, search, day agenda) still show every
+    // event, since those render each one's own title/time.
+    const seenImages = new Set<string>();
+    const dedupedItems = items.filter(({ post }) => {
+        const image = post.images[0];
+        if (image && seenImages.has(image)) return false;
+        if (image) seenImages.add(image);
+        return true;
+    });
+
     const monthGroups = new Map<
         string,
         { date: Date; items: { post: PostData; time: string | null }[] }
     >();
-    items.forEach(({ post, display }) => {
+    dedupedItems.forEach(({ post, display }) => {
         const monthKey = display.iso.slice(0, 7);
         if (!monthGroups.has(monthKey)) monthGroups.set(monthKey, { date: display.date, items: [] });
         monthGroups.get(monthKey)!.items.push({ post, time: display.time });
