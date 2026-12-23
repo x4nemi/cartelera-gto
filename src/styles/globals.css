@@ -1,101 +1,126 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,400;0,6..12,500;0,6..12,600;0,6..12,700;1,6..12,400&family=Sora:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@700;800&family=Onest:wght@400;500;600&display=swap');
 @import "tailwindcss";
 @import "@heroui/styles";
 
-@theme {
-    --font-sans: 'Nunito Sans', sans-serif;
-    --font-display: 'Sora', sans-serif;
-    --font-mono: 'Nunito Sans', ui-monospace, monospace;
+/* ── Rediseño "glass" ──────────────────────────────────────────────────────
+   Palette (see the design board):
+     Añil       #3F4BF5 · actions, times and the chosen day
+     Tinta      #1B1750 · text, instead of black
+     Bugambilia #D81E62 · today and saved
+     Mango      #FFB224 · invite to publish
+     Agave      #0B7A62 · free
+     Neblina    #EEF1FB · background
+   Every color has a night counterpart; components only use the semantic
+   variables below so both themes come for free.
+   ──────────────────────────────────────────────────────────────────────── */
 
-    /* Major Third (1.250) type scale */
-    --text-xs:   0.75rem;   --text-xs--line-height:   1rem;
-    --text-sm:   0.875rem;  --text-sm--line-height:   1.25rem;
-    --text-base: 1rem;      --text-base--line-height: 1.5rem;
-    --text-lg:   1.125rem;  --text-lg--line-height:   1.75rem;
-    --text-xl:   1.25rem;   --text-xl--line-height:   1.75rem;
-    --text-2xl:  1.5rem;    --text-2xl--line-height:  2rem;
-    --text-3xl:  1.875rem;  --text-3xl--line-height:  2.25rem;
-    --text-4xl:  2.25rem;   --text-4xl--line-height:  2.5rem;
-    --text-5xl:  3rem;      --text-5xl--line-height:  1.1;
-    --text-6xl:  3.75rem;   --text-6xl--line-height:  1.05;
+@theme {
+    --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Gabarito', 'Onest', ui-sans-serif, sans-serif;
+    --font-mono: 'Onest', ui-monospace, monospace;
 }
 
-/* ── Índigo theme ─────────────────────────────────────────────────────── */
-/* Light · "índigo papel" */
 :root,
 [data-theme="light"] {
-    /* --background: #f4f5fa;
-    --foreground: #1e2132;
+    --c-page: #eef1fb;
+    --c-card: #ffffff;
+    --c-ink: #1b1750;
+    --c-subtle: #5f5c86;
+    --c-soft: #e4e8fa;
+    --c-soft-strong: #d6dcf8;
+    --c-line: rgb(27 23 80 / 0.08);
+    --c-anil: #3f4bf5;
+    --c-on-anil: #ffffff;
+    --c-bugambilia: #d81e62;
+    --c-on-bugambilia: #ffffff;
+    --c-agave: #0b7a62;
+    --c-on-agave: #ffffff;
+    --c-mango: #ffb224;
+    --c-violeta: #8b7cf6;
+    --c-badge: #ffffff;
 
-    --surface: #fdfdff;
-    --surface-foreground: #1e2132;
-    --surface-secondary: #f4f5fa;
-    --surface-secondary-foreground: #1e2132;
-    --surface-tertiary: #e7e9fb;
-    --surface-tertiary-foreground: #1e2132;
+    /* Glass: white at 60 %, 18 px blur, 180 % saturation, a rim of light on top. */
+    --glass-bg: rgb(255 255 255 / 0.6);
+    --glass-border: rgb(255 255 255 / 0.75);
+    --glass-rim: rgb(255 255 255 / 0.95);
+    --glass-shadow: 0 18px 40px -18px rgb(27 23 80 / 0.35);
 
-    --overlay: #fdfdff;
-    --overlay-foreground: #1e2132;
+    /* HeroUI tokens → palette, so its components follow the redesign. */
+    --background: var(--c-page);
+    --foreground: var(--c-ink);
+    --surface: var(--c-card);
+    --surface-foreground: var(--c-ink);
+    --surface-secondary: var(--c-soft);
+    --surface-secondary-foreground: var(--c-ink);
+    --surface-tertiary: var(--c-soft-strong);
+    --surface-tertiary-foreground: var(--c-ink);
+    --overlay: var(--c-card);
+    --overlay-foreground: var(--c-ink);
+    --muted: var(--c-subtle);
+    --default: var(--c-soft);
+    --default-foreground: var(--c-ink);
+    --border: var(--c-line);
+    --separator: var(--c-line);
+    --field-background: var(--c-card);
+    --field-foreground: var(--c-ink);
+    --field-placeholder: var(--c-subtle);
+    --accent: var(--c-anil);
+    --accent-foreground: var(--c-on-anil);
+    --focus: var(--c-anil);
+    --success: var(--c-agave);
+    --danger: var(--c-bugambilia);
 
-    --muted: #757a8f;
-
-    --default: #e7e9fb;
-    --default-foreground: #1e2132;
-
-    --border: #e2e4f0;
-    --separator: #e2e4f0;
-
-    --field-background: #fdfdff;
-    --field-foreground: #1e2132;
-    --field-border: #e2e4f0;
-    --field-placeholder: #757a8f; */
-
-    --accent: #4552c7;              /* text & icons */
-    --accent-foreground: #ffffff;   /* text on --accent-fill */
-    --accent-fill: #5661e0;         /* solid buttons / badges / pills */
-    --focus: #5661e0;
-    --app-bg: #f4f5fa;              /* page background (índigo papel) */
+    /* Legacy names still used by older screens (admin, semanales). */
+    --accent-fill: var(--c-anil);
+    --app-bg: var(--c-page);
 }
 
-/* Dark · "índigo noche" */
 .dark,
 [data-theme="dark"] {
-    /* --background: #15161d;
-    --foreground: #eeeff6;
+    --c-page: #0f0c2b;
+    --c-card: #1c1844;
+    --c-ink: #f5f3ff;
+    --c-subtle: #aaa7d1;
+    --c-soft: #2a2560;
+    --c-soft-strong: #353072;
+    --c-line: rgb(245 243 255 / 0.08);
+    --c-anil: #a3aaff;
+    --c-on-anil: #1b1750;
+    --c-bugambilia: #ff7fae;
+    --c-on-bugambilia: #1b1750;
+    --c-agave: #4fd6b4;
+    --c-on-agave: #0f0c2b;
+    --c-mango: #ffc861;
+    --c-violeta: #a99cff;
+    --c-badge: #1b1750;
 
-    --surface: #1f212c;
-    --surface-foreground: #eeeff6;
-    --surface-secondary: #272b45;
-    --surface-secondary-foreground: #eeeff6;
-    --surface-tertiary: #33364a;
-    --surface-tertiary-foreground: #eeeff6;
-
-    --overlay: #1f212c;
-    --overlay-foreground: #eeeff6;
-
-    --muted: #9ba0b8;
-
-    --default: #272b45;
-    --default-foreground: #eeeff6;
-
-    --border: #33364a;
-    --separator: #33364a;
-
-    --field-background: #1f212c;
-    --field-foreground: #eeeff6;
-    --field-border: #33364a;
-    --field-placeholder: #9ba0b8; */
-
-    --accent: #98a3f5;              /* lightened indigo for text & icons */
-    --accent-foreground: #ffffff;   /* text on --accent-fill */
-    --accent-fill: #5661e0;         /* identical in both themes */
-    --focus: #98a3f5;
-    --app-bg: #15161d;              /* page background (índigo noche) */
+    /* Dark glass: indigo at 60 %, same blur. Only for what floats. */
+    --glass-bg: rgb(28 24 68 / 0.6);
+    --glass-border: rgb(255 255 255 / 0.12);
+    --glass-rim: rgb(255 255 255 / 0.16);
+    --glass-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.6);
 }
 
-/* Numeric default scale used across the app → map onto the indigo tokens.
-   `inline` keeps the utilities theme-switched. */
 @theme inline {
+    --color-page: var(--c-page);
+    --color-card: var(--c-card);
+    --color-ink: var(--c-ink);
+    --color-subtle: var(--c-subtle);
+    --color-soft: var(--c-soft);
+    --color-soft-strong: var(--c-soft-strong);
+    --color-line: var(--c-line);
+    --color-anil: var(--c-anil);
+    --color-on-anil: var(--c-on-anil);
+    --color-bugambilia: var(--c-bugambilia);
+    --color-on-bugambilia: var(--c-on-bugambilia);
+    --color-agave: var(--c-agave);
+    --color-on-agave: var(--c-on-agave);
+    --color-mango: var(--c-mango);
+    --color-violeta: var(--c-violeta);
+    --color-badge: var(--c-badge);
+    --color-tinta: #1b1750;
+
+    /* Numeric default scale used by older screens. */
     --color-default-50: var(--surface-secondary);
     --color-default-100: var(--default);
     --color-default-200: var(--border);
@@ -103,128 +128,158 @@
     --color-accent-fill: var(--accent-fill);
 }
 
-/* Buttons use the fixed indigo fill (#5661E0) with white text in both themes. */
 .button--primary {
-    --button-bg: var(--accent-fill);
-    --button-bg-hover: color-mix(in oklab, var(--accent-fill) 88%, black);
-    --button-bg-pressed: color-mix(in oklab, var(--accent-fill) 80%, black);
-    --button-fg: #ffffff;
+    --button-bg: var(--c-anil);
+    --button-bg-hover: color-mix(in oklab, var(--c-anil) 88%, black);
+    --button-bg-pressed: color-mix(in oklab, var(--c-anil) 80%, black);
+    --button-fg: var(--c-on-anil);
 }
 
 @layer base {
-    h1, h2, h3 {
+    html {
+        height: 100%;
+        background-color: var(--c-page);
+        color: var(--c-ink);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+        min-height: 100vh;
+        margin: 0;
+        font-family: var(--font-sans);
+        background-color: transparent;
+    }
+
+    #root {
+        min-height: 100vh;
+    }
+
+    h1,
+    h2,
+    h3 {
         font-family: var(--font-display);
-        font-weight: 700;
+        font-weight: 800;
         letter-spacing: -0.02em;
     }
 }
 
 @layer components {
-    .text-hero    { @apply text-4xl sm:text-5xl lg:text-6xl font-display font-bold tracking-tight; }
-    .text-h1      { @apply text-3xl sm:text-4xl font-display font-bold tracking-tight; }
-    .text-h2      { @apply text-2xl sm:text-3xl font-display font-semibold; }
-    .text-h3      { @apply text-xl sm:text-2xl font-display font-semibold; }
-    .text-lead    { @apply text-lg leading-relaxed; }
-    .text-body    { @apply text-base leading-relaxed; }
-    .text-caption { @apply text-sm text-foreground/60; }
-    .text-meta    { @apply text-xs text-foreground/50; }
-    .text-dayName { @apply text-sm font-medium text-foreground/80 uppercase; }
+    /* Titles, dates and numbers use Gabarito. */
+    .font-num {
+        font-family: var(--font-display);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .text-hero {
+        @apply font-display text-[2.5rem] leading-[1.05] font-extrabold tracking-tight md:text-[3.25rem];
+    }
+
+    .text-section {
+        @apply font-display text-2xl leading-tight font-extrabold tracking-tight md:text-[1.75rem];
+    }
+
+    /* Legacy helpers kept for screens that were not redesigned. */
+    .text-h1 { @apply font-display text-3xl font-extrabold tracking-tight sm:text-4xl; }
+    .text-h2 { @apply font-display text-2xl font-extrabold sm:text-3xl; }
+    .text-h3 { @apply font-display text-xl font-bold sm:text-2xl; }
+    .text-caption { @apply text-sm text-subtle; }
+
+    /* ── Glass ─────────────────────────────────────────────────────────── */
+    .glass {
+        background-color: var(--glass-bg);
+        -webkit-backdrop-filter: blur(18px) saturate(180%);
+        backdrop-filter: blur(18px) saturate(180%);
+        border: 1px solid var(--glass-border);
+        box-shadow: inset 0 1px 0 var(--glass-rim), var(--glass-shadow);
+    }
+
+    /* ── Sky hero ──────────────────────────────────────────────────────── */
+    .sky {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: linear-gradient(180deg, #4f63ff 0%, #7e8fff 38%, #b9c3ff 70%, var(--c-page) 100%);
+    }
+
+    .dark .sky {
+        background:
+            radial-gradient(1.5px 1.5px at 12% 18%, rgb(255 255 255 / 0.9), transparent 60%),
+            radial-gradient(1px 1px at 28% 9%, rgb(255 255 255 / 0.7), transparent 60%),
+            radial-gradient(1.5px 1.5px at 41% 26%, rgb(255 255 255 / 0.8), transparent 60%),
+            radial-gradient(1px 1px at 63% 12%, rgb(255 255 255 / 0.7), transparent 60%),
+            radial-gradient(1.5px 1.5px at 77% 22%, rgb(255 255 255 / 0.85), transparent 60%),
+            radial-gradient(1px 1px at 88% 8%, rgb(255 255 255 / 0.7), transparent 60%),
+            radial-gradient(1px 1px at 94% 30%, rgb(255 255 255 / 0.6), transparent 60%),
+            radial-gradient(1px 1px at 6% 34%, rgb(255 255 255 / 0.6), transparent 60%),
+            linear-gradient(180deg, #110d38 0%, #261a66 40%, #48298a 70%, var(--c-page) 100%);
+    }
+
+    .sky-sun {
+        background: #fff3c9;
+        box-shadow: 0 0 0 10px rgb(255 243 201 / 0.25), 0 0 60px 10px rgb(255 243 201 / 0.55);
+    }
+
+    .dark .sky-sun {
+        background: #ffe6a6;
+        box-shadow: 0 0 40px 6px rgb(255 230 166 / 0.35);
+    }
+
+    /* Soft color blobs that the glass blurs into, like the city behind it. */
+    .sky-blob {
+        position: absolute;
+        border-radius: 9999px;
+        filter: blur(38px);
+        opacity: 0.75;
+        pointer-events: none;
+    }
+
+    .dark .sky-blob {
+        opacity: 0.45;
+    }
+
+    .no-scrollbar {
+        scrollbar-width: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
 }
 
-html {
-    height: 100%;
-    background-color: #f4f5fa; /* índigo papel */
+/* ── Event sheet ────────────────────────────────────────────────────────── */
+@keyframes sheet-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
-.dark html,
-html.dark {
-    background-color: var(--app-bg); /* índigo noche */
+@keyframes sheet-rise {
+    from { opacity: 0; transform: translateY(24px) scale(0.98); }
+    to { opacity: 1; transform: none; }
 }
 
-html {
-    background-color: var(--app-bg);
-}
+.sheet-overlay[data-entering] { animation: sheet-fade 0.2s ease-out; }
+.sheet-overlay[data-exiting] { animation: sheet-fade 0.15s ease-in reverse; }
+.sheet-panel[data-entering] { animation: sheet-rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-body {
-    min-height: 100vh;
-    margin: 0;
-    padding: 0;
-    font-family: var(--font-sans);
-    background-color: transparent;
-}
-
-
-
-#root {
-    min-height: 100vh;
-}
-
-/* Make calendar date cells rounded on hover and selection */
-[role="gridcell"] button,
-[role="gridcell"] [role="button"] {
-    border-radius: 9999px !important;
-}
-
-/* ──────────────────────────────────────────────────────────────────────── */
-/* Toast styling — restore v2's rounded, blurred, soft look on v3's .toast */
+/* ── Toasts ─────────────────────────────────────────────────────────────── */
 .toast {
-    border-radius: 1.5rem !important; /* rounded-3xl */
-    background-color: hsl(var(--background) / 0.9) !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid hsl(var(--default) / 0.4);
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.18);
-}
-
-.dark .toast {
-    background-color: hsl(var(--content1) / 0.9) !important;
-    border-color: hsl(var(--default) / 0.25);
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    border-radius: 1.5rem !important;
+    background-color: var(--glass-bg) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-rim), var(--glass-shadow);
 }
 
 .toast__close-button {
     border-radius: 9999px !important;
 }
 
-/* ──────────────────────────────────────────────────────────────────────── */
-/* Organizers marquee — seamless auto-scroll with gently floating chips */
-@keyframes marquee {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-50%); }
-}
-
-@keyframes chip-float {
-    0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-5px); }
-}
-
-.marquee-track {
-    animation: marquee 45s linear infinite;
-}
-
-.marquee-chip:hover {
-    animation: chip-float 1.6s ease-in-out infinite;
-}
-
-.marquee-mask {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-}
-
-/* Organizers list — faint grid backdrop behind the panel, fading toward the edges */
-.organizers-grid {
-    background-image:
-        linear-gradient(color-mix(in oklch, var(--foreground) 8%, transparent) 1px, transparent 1px),
-        linear-gradient(90deg, color-mix(in oklch, var(--foreground) 8%, transparent) 1px, transparent 1px);
-    background-size: 28px 28px;
-    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 40%, transparent 90%);
-    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 40%, transparent 90%);
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .marquee-track,
-    .marquee-chip {
-        animation: none;
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }
-

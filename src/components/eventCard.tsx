@@ -1,151 +1,86 @@
-import { PostData } from "@/types"
-import { Card, ToggleButton, Avatar } from "@heroui/react"
-import { Heart, HeartFill } from "@gravity-ui/icons"
-import { toggleLike, useIsLiked } from "@/hooks/useLikedEvents";
-import { highlightMatch } from "@/utils/highlight";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { EventModal } from "./eventModal";
-import { initials } from "@/utils/organizer";
+import { HeartIcon, InstagramLogoIcon } from "@phosphor-icons/react";
+import clsx from "clsx";
 
-export const EventCard = ({ event, time, highlighted, highlight, dateLabel, imageMode = "cropped" }: { event: PostData; time?: string | null; highlighted?: boolean; highlight?: string; dateLabel?: string | null; imageMode?: "cropped" | "natural" }) => {
-    const isLiked = useIsLiked(event);
-    const [isOpen, setIsOpen] = useState(false);
-    const navigate = useNavigate();
-    const { title, images, tags, owner, price } = event;
-    const compact = imageMode === "natural";
+import { ActivityThumb } from "@/components/activityThumb";
+import { openEvent } from "@/hooks/useEventSheet";
+import { toggleLike, useIsLiked } from "@/hooks/useLikedEvents";
+import type { PostData } from "@/types";
+import { highlightMatch } from "@/utils/highlight";
+import { dayTimeLabel, isFree, nextSession, priceLabel, titleOf, venueName } from "@/utils/activity";
+import { isOngoing } from "@/utils/recurrence";
+
+/**
+ * Poster card for "Próximos eventos": the flyer with a glass heart, then the
+ * date in añil, the price (Gratis in agave), title, venue and an Instagram link.
+ */
+export const EventCard = ({
+    event,
+    iso,
+    time,
+    highlight,
+    className,
+}: {
+    event: PostData;
+    iso?: string;
+    time?: string | null;
+    highlight?: string;
+    className?: string;
+}) => {
+    const liked = useIsLiked(event);
+    const next = iso ? { iso, time: time ?? null } : nextSession(event);
+    const place = event.location || venueName(event);
+    const free = isFree(event);
+
     return (
-        <Card
-            className="w-full flex-col cursor-pointer transition-[outline] duration-300"
-            variant="tertiary"
-            role="button"
-            tabIndex={0}
-            style={{
-                outline: highlighted ? "2px solid var(--accent)" : "2px solid transparent",
-                outlineOffset: "2px",
-            }}
-            onClick={() => setIsOpen(true)}
-            onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setIsOpen(true);
-                }
-            }}
-        >
-            <div
-                className={
-                    compact
-                        ? "relative -m-4 overflow-hidden rounded-2xl"
-                        : `relative -mx-4 -mt-4 h-48 overflow-hidden rounded-t-[min(32px,var(--radius-3xl))]`
-                }
-            >
-                <img
-                    alt={title}
-                    className={
-                        compact
-                            ? "pointer-events-none block h-auto w-full select-none"
-                            : "pointer-events-none absolute inset-0 h-full w-full object-cover select-none"
-                    }
-                    loading="lazy"
-                    src={images[0]}
-                />
-                {!compact && dateLabel && (
-                    <span className="absolute left-3 top-3 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white">
-                        {dateLabel}
-                    </span>
-                )}
-                {!compact && time && (
-                    <span
-                        className="absolute right-3 top-3 rounded-full px-3 py-1 text-sm font-bold"
-                        style={{ backgroundColor: "var(--accent)", color: "var(--accent-foreground)" }}
-                    >
-                        {time}
-                    </span>
-                )}
-                {!compact && price && (
-                    <span className="absolute bottom-3 left-3 rounded-full bg-black/70 px-3 py-1 text-sm font-medium text-white line-clamp-1">
-                        {price}
-                    </span>
-                )}
-                {compact && (
-                    <div
-                        className="absolute bottom-2 right-2"
-                        onClick={(e) => e.stopPropagation()}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        role="presentation"
-                    >
-                        <ToggleButton
-                            isIconOnly
-                            size="sm"
-                            className="rounded-full bg-black/70 backdrop-blur-sm"
-                            isSelected={isLiked}
-                            onChange={() => toggleLike(event)}
-                        >
-                            {({ isSelected: selected }) => (
-                                selected ? <HeartFill className="size-4 text-white" /> : <Heart className="size-4 text-white" />
-                            )}
-                        </ToggleButton>
-                    </div>
-                )}
+        <article className={clsx("flex min-w-0 flex-col", className)}>
+            <div className="relative">
+                <button
+                    type="button"
+                    onClick={() => openEvent(event, next?.iso, next?.time)}
+                    className="block w-full overflow-hidden rounded-[1.75rem] bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-anil"
+                    aria-label={`Ver ${titleOf(event)}`}
+                >
+                    <ActivityThumb
+                        post={event}
+                        recurring={isOngoing(event.dates, event.endsOn) && !event.images?.[0]}
+                        className="aspect-[4/5] w-full transition-transform duration-500 hover:scale-[1.02]"
+                    />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => toggleLike(event)}
+                    aria-label={liked ? "Quitar de guardados" : "Guardar"}
+                    aria-pressed={liked}
+                    className={clsx(
+                        "glass absolute bottom-3 right-3 flex size-11 items-center justify-center rounded-full",
+                        liked ? "text-bugambilia" : "text-ink"
+                    )}
+                >
+                    <HeartIcon className="size-5" weight={liked ? "fill" : "bold"} />
+                </button>
             </div>
 
-            {!compact && (
-                <>
-                    <Card.Header className="gap-1">
-                        <Card.Title className="line-clamp-1">{highlightMatch(title, highlight)}</Card.Title>
-                        <Card.Description className="flex flex-wrap gap-1.5 text-sm text-muted">
-                            {tags && tags.map((tag) => (
-                                <span key={tag} className="font-medium">
-                                    #{highlightMatch(tag, highlight)}
-                                </span>
-                            ))}
-                        </Card.Description>
-                    </Card.Header>
-                    <Card.Footer className="flex items-center justify-between gap-2 ">
-                        <div
-                            className={owner?.username ? "flex items-center gap-2 cursor-pointer bg-border hover:bg-border-secondary transition duration-300 py-2 px-2 rounded-xl" : "flex items-center gap-2"}
-                            role={owner?.username ? "button" : undefined}
-                            tabIndex={owner?.username ? 0 : undefined}
-                            onClick={(e) => {
-                                if (!owner?.username) return;
-                                e.stopPropagation();
-                                navigate(`/eventos/${owner.username}`);
-                            }}
-                            onKeyDown={(e) => {
-                                if (!owner?.username) return;
-                                if (e.key === "Enter" || e.key === " ") {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    navigate(`/eventos/${owner.username}`);
-                                }
-                            }}
-                        >
-                            <Avatar className="size-8">
-                                <Avatar.Image
-                                    alt={owner?.fullName || owner?.username || "User"}
-                                    src={owner?.profilePicUrl}
-                                    loading="lazy"
-                                />
-                                <Avatar.Fallback>{initials(owner)}</Avatar.Fallback>
-                            </Avatar>
-                            <span className="text-sm font-medium">{highlightMatch(owner?.fullName || owner?.username, highlight)}</span>
-                        </div>
-                        <div
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                            role="presentation"
-                        >
-                            <ToggleButton isIconOnly size="lg"
-                                isSelected={isLiked} onChange={() => toggleLike(event)}>
-                                {({ isSelected: selected }) => (
-                                    selected ? <HeartFill className="size-6" /> : <Heart className="size-6" />
-                                )}
-                            </ToggleButton>
-                        </div>
-                    </Card.Footer>
-                </>
+            <div className="mt-3 flex items-baseline justify-between gap-2 px-1">
+                {next && <span className="font-num text-sm font-bold text-anil">{dayTimeLabel(next.iso, next.time)}</span>}
+                <span className={clsx("shrink-0 truncate text-sm font-bold", free ? "text-agave" : "text-ink")}>
+                    {priceLabel(event)}
+                </span>
+            </div>
+            <h3 className="mt-0.5 px-1 font-display text-lg font-bold leading-snug text-ink md:text-xl">
+                {highlightMatch(titleOf(event), highlight)}
+            </h3>
+            {place && <p className="truncate px-1 text-sm text-subtle">{highlightMatch(place, highlight)}</p>}
+            {event.url && (
+                <a
+                    href={event.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 flex w-fit items-center gap-1.5 px-1 text-sm font-semibold text-anil hover:underline"
+                >
+                    <InstagramLogoIcon className="size-4" weight="bold" />
+                    Ver en Instagram
+                </a>
             )}
-            <EventModal event={event} isOpen={isOpen} onOpenChange={setIsOpen} />
-        </Card>
-    )
-}
+        </article>
+    );
+};
