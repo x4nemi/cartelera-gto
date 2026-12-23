@@ -1,331 +1,181 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { Button, Card, ScrollShadow, Skeleton, Surface } from "@heroui/react"
-import { Magnifier, SquareListUl, ArrowsRotateLeft } from "@gravity-ui/icons"
-import { InstagramLogoIcon } from "@phosphor-icons/react"
+import { Skeleton } from "@heroui/react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
-import { Navbar } from "@/components/navbar"
-import { MiniEventCard } from "@/components/miniEventCard"
-import { MiniRecurringCard } from "@/components/miniRecurringCard"
-import { OrganizersBubbles } from "@/components/organizersBubbles"
-import { useEvents } from "@/hooks/useEvents"
-import { useRecurringEvents } from "@/hooks/useRecurringEvents"
-import { parseLocalDate } from "@/utils/recurrence"
-import { PostData } from "@/types"
+import { ActivityRow, ListCard, SectionHeading } from "@/components/activityRow";
+import { CalendarCard } from "@/components/calendarCard";
+import { EventCard } from "@/components/eventCard";
+import { Navbar } from "@/components/navbar";
+import { OrganizerCta } from "@/components/organizerCta";
+import { SpacesChips } from "@/components/spacesChips";
+import { SkyHero } from "@/components/ui/skyHero";
+import { ThemeToggle } from "@/components/ui/themeToggle";
+import { WeekGlass } from "@/components/weekGlass";
+import { useActivities } from "@/hooks/useActivities";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import type { Session } from "@/utils/activity";
+import { dayHeading, dayHeadingLong, pluralize, todayTitle, toIso } from "@/utils/activity";
 
-const toIso = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-
-/** Keep showing an event until this long after its start time. */
-const GRACE_MS = 2 * 60 * 60 * 1000
-
-/** Earliest still-relevant date (iso + time) for a post: a timed event stays
- *  until 2h after its start, a date-only event stays through the whole day. */
-const getDisplay = (post: PostData, todayIso: string) => {
-    const dates = [...(post.dates ?? [])].sort()
-    if (dates.length === 0) return null
-    const now = new Date()
-    const isShowable = (d: string) => {
-        const dayIso = d.slice(0, 10)
-        if (dayIso > todayIso) return true
-        if (dayIso < todayIso) return false
-        const hasTime = d.length >= 16 && d[10] === "T"
-        if (!hasTime) return true
-        return now.getTime() < parseLocalDate(d).getTime() + GRACE_MS
+/** One card per post (a split post shares one flyer), soonest first. */
+const upcomingEvents = (sessions: Session[], max: number) => {
+    const seenPosts = new Set<string>();
+    const seenImages = new Set<string>();
+    const out: Session[] = [];
+    for (const s of sessions) {
+        if (s.recurring) continue;
+        const key = s.post._id ?? s.post.shortCode;
+        const img = s.post.images?.[0];
+        if (seenPosts.has(key) || (img && seenImages.has(img))) continue;
+        seenPosts.add(key);
+        if (img) seenImages.add(img);
+        out.push(s);
+        if (out.length === max) break;
     }
-    const pick = dates.find(isShowable)
-    if (!pick) return null
-    const time = pick.length >= 16 && pick[10] === "T" ? pick.slice(11, 16) : null
-    return { iso: pick.slice(0, 10), time }
-}
+    return out;
+};
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-/** "Mié 15 jul" label for upcoming cards shown across different days. */
-const shortDate = (iso: string) => {
-    const d = parseLocalDate(iso)
-    const wd = d.toLocaleDateString("es-MX", { weekday: "short" }).replace(".", "")
-    const mo = d.toLocaleDateString("es-MX", { month: "short" }).replace(".", "")
-    return `${capitalize(wd)} ${d.getDate()} ${mo}`
-}
-
-/** "dom 5 jul" for the "Hoy en Guanajuato" header. */
-const todayLabel = () => {
-    const d = new Date()
-    const wd = d.toLocaleDateString("es-MX", { weekday: "short" }).replace(".", "")
-    const mo = d.toLocaleDateString("es-MX", { month: "short" }).replace(".", "")
-    return `${wd} ${d.getDate()} ${mo}`
-}
-
-const ShortcutCard = ({
-    icon: Icon,
-    title,
-    description,
-    onClick,
-}: {
-    icon: (props: { className?: string }) => React.JSX.Element
-    title: string
-    description: string
-    onClick: () => void
-}) => (
-    <Card
-        variant="tertiary"
-        role="button"
-        tabIndex={0}
-        onClick={onClick}
-        onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault()
-                onClick()
-            }
-        }}
-        className="cursor-pointer p-4 text-left transition-transform hover:scale-[1.01]"
-    >
-        <span
-            className="mb-3 flex size-11 items-center justify-center rounded-2xl"
-            style={{ backgroundColor: "color-mix(in oklch, var(--accent) 14%, transparent)" }}
-        >
-            <Icon className="size-5" />
-        </span>
-        <h3 className="text-lg font-bold">{title}</h3>
-        <p className="text-sm text-muted">{description}</p>
-    </Card>
-)
-
-/** Loading placeholder mimicking a horizontal row of event cards. */
-const CardRowSkeleton = ({ withImage = true }: { withImage?: boolean }) => (
-    <section className="w-full text-left">
-        <Skeleton className="mb-3 h-7 w-44 rounded-lg" />
-        <div className="flex gap-4 overflow-hidden">
-            {Array.from({ length: 3 }).map((_, i) => (
-                <div
-                    key={i}
-                    className="w-56 shrink-0 rounded-2xl p-3 md:w-64"
-                    style={{ backgroundColor: "var(--surface-tertiary)" }}
-                >
-                    {withImage ? (
-                        <Skeleton className="h-32 w-full rounded-2xl md:h-36" />
-                    ) : (
-                        <Skeleton className="h-6 w-24 rounded-full" />
-                    )}
-                    <Skeleton className="mt-3 h-4 w-3/4 rounded" />
-                    <Skeleton className="mt-2 h-3 w-1/2 rounded" />
+const RowsSkeleton = () => (
+    <ListCard>
+        {Array.from({ length: 3 }).map((_, i) => (
+            <li key={i} className="flex items-center gap-4 px-1 py-3">
+                <Skeleton className="size-14 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3 w-12 rounded" />
+                    <Skeleton className="h-4 w-3/5 rounded" />
+                    <Skeleton className="h-3 w-1/3 rounded" />
                 </div>
-            ))}
-        </div>
-    </section>
-)
+            </li>
+        ))}
+    </ListCard>
+);
 
 export const Home = () => {
-    const navigate = useNavigate()
-    const { posts, loading: loadingEvents } = useEvents()
-    const { posts: recurringPosts, loading: loadingRecurring } = useRecurringEvents()
-    const [query, setQuery] = useState("")
-    const todayIso = toIso(new Date())
+    const { sessions, byDay, loading } = useActivities();
+    const isDesktop = useMediaQuery("(min-width: 768px)");
+    const todayIso = toIso(new Date());
+    const [selectedIso, setSelectedIso] = useState(todayIso);
 
-    const withDisplay = posts
-        .map((post) => ({ post, disp: getDisplay(post, todayIso) }))
-        .filter((x): x is { post: PostData; disp: { iso: string; time: string | null } } => !!x.disp)
-
-    const todays = withDisplay
-        .filter((x) => x.disp.iso === todayIso)
-        .sort((a, b) => (a.disp.time || "99:99").localeCompare(b.disp.time || "99:99"))
-
-    // When there is nothing today, fall back to the three nearest upcoming events.
-    const upcoming = [...withDisplay]
-        .sort((a, b) =>
-            `${a.disp.iso} ${a.disp.time || "99:99"}`.localeCompare(`${b.disp.iso} ${b.disp.time || "99:99"}`)
-        )
-        .slice(0, 3)
-
-    // Three nearest upcoming recurring events (shown without images).
-    const upcomingRecurring = recurringPosts
-        .map((post) => ({ post, disp: getDisplay(post, todayIso) }))
-        .filter((x): x is { post: PostData; disp: { iso: string; time: string | null } } => !!x.disp)
-        .sort((a, b) =>
-            `${a.disp.iso} ${a.disp.time || "99:99"}`.localeCompare(`${b.disp.iso} ${b.disp.time || "99:99"}`)
-        )
-        .slice(0, 3)
-
-    const submitSearch = (e: React.FormEvent) => {
-        e.preventDefault()
-        const next = query.trim()
-        navigate(next ? `/buscar?q=${encodeURIComponent(next)}` : "/buscar")
-    }
+    const daySessions = byDay.get(selectedIso) ?? [];
+    const events = useMemo(() => upcomingEvents(sessions, 3), [sessions]);
+    const nextBusyDay = useMemo(() => sessions.find((s) => s.iso > selectedIso)?.iso, [sessions, selectedIso]);
+    const [mobileTitleTop, mobileTitleBottom] = todayTitle().split(/ (?=de )/);
 
     return (
-        <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-12 overflow-x-hidden px-4 pb-28 pt-10 text-center md:gap-16 md:pt-28 lg:max-w-3xl">
-            {/* Hero */}
-            <div className="flex flex-col items-center gap-4">
-                <span
-                    className="text-xs font-bold uppercase tracking-[0.2em]"
-                    style={{ color: "var(--accent)" }}
-                >
-                    Cartelera Guanajuato
-                </span>
-                <h1 className="text-h1">
-                    Todo lo que pasa en Guanajuato capital, en un solo lugar
-                </h1>
-                <p className="max-w-xl text-muted">
-                    Conciertos, talleres, teatro y más. Hecha para la comunidad, no para el turismo.
-                </p>
-            </div>
-
-            {/* Search */}
-            <form onSubmit={submitSearch} className="relative w-full max-w-xl md:hidden">
-                <Magnifier className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted" />
-                <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="¿Qué te interesa buscar?"
-                    aria-label="Buscar eventos"
-                    className="w-full rounded-full border border-default-200 bg-default-100/40 py-3 pl-12 pr-4 text-sm outline-none transition-colors focus:border-default-300"
-                />
-            </form>
-
-            {/* Shortcuts */}
-            <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-                <ShortcutCard
-                    icon={SquareListUl}
-                    title="Agenda"
-                    description="Los próximos eventos, día por día"
-                    onClick={() => navigate("/agenda")}
-                />
-                <ShortcutCard
-                    icon={ArrowsRotateLeft}
-                    title="Recurrentes"
-                    description="Talleres y clases de cada semana"
-                    onClick={() => navigate("/recurrentes")}
-                />
-            </div>
-
-            {/* Today's events */}
-            {loadingEvents && <CardRowSkeleton />}
-            {!loadingEvents && todays.length > 0 && (
-                <section className="w-full text-left">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                        <h2 className="text-h3">
-                            Hoy en Guanajuato{" "}
-                            <span className="text-base font-normal" style={{ color: "var(--accent)" }}>
-                                · {capitalize(todayLabel())}
-                            </span>
-                        </h2>
-                        <button
-                            type="button"
-                            onClick={() => navigate("/agenda")}
-                            className="shrink-0 text-sm font-semibold"
-                            style={{ color: "var(--accent)" }}
-                        >
-                            Ver agenda
-                        </button>
-                    </div>
-                    <ScrollShadow orientation="horizontal" className="pb-2">
-                        <div className="flex gap-4">
-                            {todays.map(({ post, disp }) => (
-                                <MiniEventCard
-                                    key={post._id ?? post.shortCode}
-                                    event={post}
-                                    time={disp.time}
-                                />
-                            ))}
-                        </div>
-                    </ScrollShadow>
-                </section>
-            )}
-
-            {/* No events today: show the three nearest upcoming ones */}
-            {!loadingEvents && todays.length === 0 && upcoming.length > 0 && (
-                <section className="w-full text-left">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                        <h2 className="text-h3">Próximos eventos</h2>
-                        <button
-                            type="button"
-                            onClick={() => navigate("/agenda")}
-                            className="shrink-0 text-sm font-semibold"
-                            style={{ color: "var(--accent)" }}
-                        >
-                            Ver agenda
-                        </button>
-                    </div>
-                    <ScrollShadow orientation="horizontal" className="pb-2">
-                        <div className="flex gap-4">
-                            {upcoming.map(({ post, disp }) => (
-                                <MiniEventCard
-                                    key={post._id ?? post.shortCode}
-                                    event={post}
-                                    time={disp.time}
-                                    dateLabel={shortDate(disp.iso)}
-                                />
-                            ))}
-                        </div>
-                    </ScrollShadow>
-                </section>
-            )}
-
-            {/* Recurring events (image-less): three nearest upcoming */}
-            {loadingRecurring && <CardRowSkeleton withImage={false} />}
-            {!loadingRecurring && upcomingRecurring.length > 0 && (
-                <section className="w-full text-left">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                        <h2 className="text-h3">Recurrentes</h2>
-                        <button
-                            type="button"
-                            onClick={() => navigate("/recurrentes")}
-                            className="shrink-0 text-sm font-semibold"
-                            style={{ color: "var(--accent)" }}
-                        >
-                            Ver todos
-                        </button>
-                    </div>
-                    <ScrollShadow orientation="horizontal" className="pb-2">
-                        <div className="flex gap-4">
-                            {upcomingRecurring.map(({ post, disp }) => (
-                                <MiniRecurringCard
-                                    key={post._id ?? post.shortCode}
-                                    event={post}
-                                    nextLabel={`${shortDate(disp.iso)}${disp.time ? ` · ${disp.time}` : ""}`}
-                                />
-                            ))}
-                        </div>
-                    </ScrollShadow>
-                </section>
-            )}
-
-            {/* Organizers bubbles */}
-            <OrganizersBubbles />
-
-            {/* Organizer banner */}
-            <Surface
-                variant="secondary"
-                className="flex w-full items-center gap-4 rounded-3xl p-4 text-left"
+        <div className="min-h-dvh pb-36 md:pb-20">
+            <SkyHero
+                className="pb-6 md:pb-12 md:pt-24"
+                sunClassName="left-[62%] top-40 size-20 md:left-[48%] md:top-24 md:size-24"
             >
-                <span
-                    className="flex size-11 shrink-0 items-center justify-center rounded-2xl"
-                    style={{ backgroundColor: "color-mix(in oklch, var(--accent) 14%, transparent)" }}
-                >
-                    <InstagramLogoIcon className="size-6" style={{ color: "var(--accent)" }} weight="bold" />
-                </span>
-                <div className="min-w-0 flex-1">
-                    <p className="font-semibold">¿Organizas eventos en Guanajuato?</p>
-                    <p className="text-sm text-muted">
-                        Contáctanos en Instagram y te ayudamos a publicar tus eventos en la cartelera. Es gratis.
-                    </p>
+                <div className="mx-auto max-w-6xl px-4 md:px-6">
+                    {/* Mobile header */}
+                    <div className="flex items-center justify-between md:hidden" style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
+                        <span className="font-display text-2xl font-extrabold text-ink">Cartelera GTO</span>
+                        <ThemeToggle />
+                    </div>
+
+                    <h1 className="text-hero mt-8 text-ink md:hidden">
+                        {mobileTitleTop}
+                        <br />
+                        {mobileTitleBottom}
+                    </h1>
+
+                    <div className="hidden md:block md:pt-10">
+                        <h1 className="text-hero max-w-[30rem] text-ink">Todo lo que pasa en Guanajuato capital, en un solo lugar</h1>
+                        <p className="mt-4 font-medium text-ink">Hecha para la comunidad, no para el turismo.</p>
+                    </div>
+
+                    <div className="mt-28 md:mt-40">
+                        <WeekGlass variant="mobile" className="md:hidden" byDay={byDay} selectedIso={selectedIso} onSelect={setSelectedIso} />
+                        <WeekGlass variant="desktop" className="hidden md:grid" byDay={byDay} selectedIso={selectedIso} onSelect={setSelectedIso} />
+                    </div>
                 </div>
-                <Button
-                    className="shrink-0"
-                    onPress={() =>
-                        window.open(
-                            "https://www.instagram.com/cartelera.gto",
-                            "_blank",
-                            "noopener,noreferrer"
-                        )
-                    }
-                >
-                    Contactar
-                </Button>
-            </Surface>
+            </SkyHero>
+
+            <main className="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-6 md:gap-16 md:px-6 md:pt-10">
+                <div className="grid gap-8 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] md:items-start">
+                    <section aria-live="polite">
+                        <SectionHeading
+                            title={isDesktop ? dayHeadingLong(selectedIso) : dayHeading(selectedIso)}
+                            meta={loading ? null : pluralize(daySessions.length, "actividad", "actividades")}
+                        />
+                        {loading ? (
+                            <RowsSkeleton />
+                        ) : daySessions.length === 0 ? (
+                            <div className="flex flex-col items-start gap-3 rounded-[1.75rem] bg-card p-6">
+                                <p className="font-semibold text-ink">No hay actividades este día.</p>
+                                {nextBusyDay && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedIso(nextBusyDay)}
+                                        className="flex items-center gap-1.5 text-sm font-semibold text-anil"
+                                    >
+                                        Ver el siguiente día con actividades
+                                        <ArrowRightIcon className="size-4" weight="bold" />
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            <ListCard>
+                                {daySessions.map((s) => (
+                                    <ActivityRow
+                                        key={s.key}
+                                        post={s.post}
+                                        recurring={s.recurring}
+                                        iso={s.iso}
+                                        time={s.time}
+                                        kicker={s.time ?? "Todo el día"}
+                                        actions={isDesktop ? ["instagram", "like"] : ["like"]}
+                                        plainLike={!isDesktop}
+                                    />
+                                ))}
+                            </ListCard>
+                        )}
+                    </section>
+
+                    <CalendarCard
+                        className="hidden md:block"
+                        counts={(iso) => byDay.get(iso)?.length ?? 0}
+                        selectedIso={selectedIso}
+                        onSelect={setSelectedIso}
+                    />
+                </div>
+
+                {(loading || events.length > 0) && (
+                    <section>
+                        <div className="mb-4 flex items-baseline justify-between gap-3">
+                            <h2 className="text-section text-ink">Próximos eventos</h2>
+                            <Link to="/eventos" className="text-sm font-semibold text-anil hover:underline">
+                                Ver todos
+                            </Link>
+                        </div>
+                        <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0">
+                            {loading
+                                ? Array.from({ length: 3 }).map((_, i) => (
+                                      <div key={i} className="w-[72%] shrink-0 md:w-auto">
+                                          <Skeleton className="aspect-[4/5] w-full rounded-[1.75rem]" />
+                                          <Skeleton className="mt-3 h-4 w-2/3 rounded" />
+                                          <Skeleton className="mt-2 h-3 w-1/2 rounded" />
+                                      </div>
+                                  ))
+                                : events.map((s) => (
+                                      <EventCard
+                                          key={s.key}
+                                          event={s.post}
+                                          iso={s.iso}
+                                          time={s.time}
+                                          className="w-[72%] shrink-0 snap-start md:w-auto"
+                                      />
+                                  ))}
+                        </div>
+                    </section>
+                )}
+
+                <SpacesChips />
+                <OrganizerCta />
+            </main>
 
             <Navbar />
         </div>
-    )
-}
+    );
+};

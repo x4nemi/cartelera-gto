@@ -10,6 +10,9 @@ import { RecurringAll } from "./pages/recurringAll";
 import { Agenda } from "./pages/agenda";
 import { Search } from "./pages/search";
 import { Organizer } from "./pages/organizer";
+import { Eventos } from "./pages/eventos";
+import { Espacios } from "./pages/espacios";
+import { EventSheet } from "./components/eventModal";
 
 
 
@@ -45,10 +48,13 @@ function App() {
 				<Route path="/favoritos" element={<Favorites />} />
 				<Route path="/recurrentes" element={<RecurringAll />} />
 				<Route path="/agenda" element={<Agenda />} />
+				<Route path="/eventos" element={<Eventos />} />
+				<Route path="/espacios" element={<Espacios />} />
 				<Route path="/buscar" element={<Search />} />
 				<Route path="/eventos/:username" element={<Organizer />} />
 				<Route path="*" element={<Home />} />
 			</Routes>
+			<EventSheet />
 		</Suspense>
 	);
 }

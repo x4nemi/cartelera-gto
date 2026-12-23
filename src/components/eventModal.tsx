@@ -1,309 +1,278 @@
-import { PostData } from "@/config/apiClient";
-import { Modal, Button, Avatar, ToggleButton, Surface } from "@heroui/react";
-import { ArrowsRotateLeft, Calendar, MapPin, Ticket, ArrowLeft, Heart, HeartFill } from "@gravity-ui/icons";
-import { getOngoingLabel, getRecurrenceDays, getRecurrenceEndLabel, formatRecurrenceLong, parseLocalDate } from "@/utils/recurrence";
-import { toggleLike, useIsLiked } from "@/hooks/useLikedEvents";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useState } from "react";
+import {
+    CalendarDotsIcon,
+    CaretDownIcon,
+    CaretLeftIcon,
+    CaretRightIcon,
+    ExportIcon,
+    HeartIcon,
+    InstagramLogoIcon,
+    MapPinIcon,
+} from "@phosphor-icons/react";
+import clsx from "clsx";
+import { useEffect, useRef, useState } from "react";
+import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useNavigate } from "react-router-dom";
-import { InstagramLogoIcon } from "@phosphor-icons/react";
-import { initials } from "@/utils/organizer";
 
-const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const isoToday = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+import { closeEvent, openEvent, useOpenEvent } from "@/hooks/useEventSheet";
+import { toggleLike, useIsLiked } from "@/hooks/useLikedEvents";
+import type { PostData } from "@/types";
+import {
+    cleanAddress,
+    dayTimeLabel,
+    googleCalendarUrl,
+    isFree,
+    longDateLabel,
+    mapsSearchUrl,
+    nextSession,
+    priceLabel,
+    scheduleLabel,
+    titleOf,
+    venueName,
+} from "@/utils/activity";
+import { isOngoing } from "@/utils/recurrence";
+import { addToast } from "@/utils/toast";
+
+/** The one event sheet, driven by `openEvent()`. Mounted once in App. */
+export const EventSheet = () => {
+    const open = useOpenEvent();
+    // Keep the last event while the sheet animates out.
+    const [shown, setShown] = useState(open);
+    useEffect(() => {
+        if (open) setShown(open);
+    }, [open]);
+
+    return (
+        <ModalOverlay
+            isOpen={!!open}
+            onOpenChange={(o) => !o && closeEvent()}
+            isDismissable
+            className="sheet-overlay fixed inset-0 z-[60] flex items-stretch justify-center bg-tinta/40 md:items-center md:p-6"
+        >
+            <Modal className="sheet-panel relative h-full w-full outline-none md:h-auto md:max-h-[calc(100dvh-3rem)] md:max-w-4xl">
+                {shown && <SheetBody post={shown.post} iso={shown.iso} time={shown.time} />}
+            </Modal>
+        </ModalOverlay>
+    );
 };
 
-/** Format one date entry ("YYYY-MM-DD[THH:mm]") as "Lun 6 de julio · 19:00". */
-const formatDateEntry = (s: string) => {
-    const d = parseLocalDate(s);
-    if (Number.isNaN(d.getTime())) return s;
-    const wd = capitalize(d.toLocaleDateString("es-MX", { weekday: "short" }).replace(".", ""));
-    const month = d.toLocaleDateString("es-MX", { month: "long" });
-    const time = s.length >= 16 && s[10] === "T" ? s.slice(11, 16) : null;
-    return `${wd} ${d.getDate()} de ${month}${time ? ` · ${time}` : ""}`;
+const SheetBody = ({ post, iso, time }: { post: PostData; iso?: string; time?: string | null }) => {
+    const navigate = useNavigate();
+    const liked = useIsLiked(post);
+    const [showCaption, setShowCaption] = useState(false);
+    const recurring = isOngoing(post.dates, post.endsOn);
+    const session = iso ? { iso, time: time ?? null } : nextSession(post);
+    const image = post.images?.[0];
+    const venue = venueName(post);
+    const address = cleanAddress(post.location, venue);
+    const free = isFree(post);
+
+    const dateMain = recurring ? scheduleLabel(post) : session ? longDateLabel(session.iso) : null;
+    const dateSub = recurring
+        ? session
+            ? `Próxima: ${dayTimeLabel(session.iso, session.time)}`
+            : null
+        : session?.time ?? null;
+
+    const goToSpace = () => {
+        if (!post.owner?.username) return;
+        closeEvent();
+        navigate(`/eventos/${post.owner.username}`);
+    };
+
+    const share = async () => {
+        const url = post.url || window.location.href;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: titleOf(post), url });
+            } else {
+                await navigator.clipboard.writeText(url);
+                addToast({ title: "Enlace copiado" });
+            }
+        } catch {
+            /* the person closed the share sheet */
+        }
+    };
+
+    return (
+        <Dialog
+            aria-label={titleOf(post)}
+            className="relative flex h-full flex-col overflow-y-auto overscroll-contain bg-page outline-none md:max-h-[calc(100dvh-3rem)] md:rounded-[2rem] md:shadow-2xl"
+        >
+            {/* Blurred flyer behind everything. */}
+            <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden md:absolute md:rounded-[2rem]">
+                {image && <img src={image} alt="" className="h-full w-full scale-125 object-cover blur-3xl saturate-150" />}
+                <div className="absolute inset-0 bg-white/35 dark:bg-tinta/55" />
+            </div>
+
+            <div className="sticky top-0 z-10 flex items-center justify-between p-4 md:p-5" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
+                <button
+                    type="button"
+                    onClick={closeEvent}
+                    aria-label="Regresar"
+                    className="glass flex size-12 items-center justify-center rounded-full text-ink"
+                >
+                    <CaretLeftIcon className="size-5" weight="bold" />
+                </button>
+                <div className="glass flex items-center gap-1 rounded-full p-1">
+                    <button
+                        type="button"
+                        onClick={() => toggleLike(post)}
+                        aria-label={liked ? "Quitar de guardados" : "Guardar"}
+                        aria-pressed={liked}
+                        className={clsx("flex size-10 items-center justify-center rounded-full", liked ? "text-bugambilia" : "text-ink")}
+                    >
+                        <HeartIcon className="size-6" weight={liked ? "fill" : "bold"} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={share}
+                        aria-label="Compartir"
+                        className="flex size-10 items-center justify-center rounded-full text-ink"
+                    >
+                        <ExportIcon className="size-6" weight="bold" />
+                    </button>
+                </div>
+            </div>
+
+            <div className="relative flex flex-1 flex-col gap-5 px-4 pb-6 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] md:items-start md:gap-6 md:px-6">
+                {image && (
+                    <div className="flex justify-center md:sticky md:top-20">
+                        <img
+                            src={image}
+                            alt={titleOf(post)}
+                            className="max-h-[46dvh] w-auto max-w-[80%] rounded-[1.75rem] object-contain shadow-[0_24px_50px_-20px_rgb(27_23_80/0.6)] md:max-h-[70dvh] md:max-w-full"
+                        />
+                    </div>
+                )}
+
+                <div className="glass mt-auto flex flex-col gap-4 rounded-[2rem] p-5 md:mt-0 md:p-6" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+                    <Heading slot="title" className="font-display text-[1.75rem] font-extrabold leading-[1.1] text-ink md:text-3xl">
+                        {titleOf(post)}
+                    </Heading>
+
+                    {(dateMain || dateSub) && (
+                        <div className="flex items-center gap-3">
+                            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card text-anil">
+                                <CalendarDotsIcon className="size-7" weight="duotone" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                {dateMain && <p className="font-semibold leading-snug text-ink">{dateMain}</p>}
+                                {dateSub && <p className="text-ink/80">{dateSub}</p>}
+                            </div>
+                            <span
+                                className={clsx(
+                                    "max-w-[40%] shrink-0 truncate rounded-full px-3.5 py-1.5 text-sm font-bold",
+                                    free ? "bg-agave text-on-agave" : "bg-card text-ink"
+                                )}
+                                title={post.price}
+                            >
+                                {priceLabel(post)}
+                            </span>
+                        </div>
+                    )}
+
+                    {(venue || address) && (
+                        <button
+                            type="button"
+                            onClick={post.owner?.username ? goToSpace : undefined}
+                            disabled={!post.owner?.username}
+                            className="flex items-center gap-3 text-left disabled:cursor-default"
+                        >
+                            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card text-anil">
+                                <MapPinIcon className="size-7" weight="duotone" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                {venue && <span className="block font-semibold leading-snug text-ink">{venue}</span>}
+                                {address && <span className="block text-ink/80">{address}</span>}
+                            </span>
+                            {post.owner?.username && <CaretRightIcon className="size-5 shrink-0 text-ink" weight="bold" />}
+                        </button>
+                    )}
+
+                    {session && (
+                        <a
+                            href={googleCalendarUrl(post, session.iso, session.time)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex h-14 items-center justify-center rounded-full bg-anil text-[1.05rem] font-semibold text-on-anil transition-transform active:scale-[0.98]"
+                        >
+                            Agregar a mi calendario
+                        </a>
+                    )}
+
+                    <div className="grid grid-cols-[auto_1fr] gap-3">
+                        <a
+                            href={mapsSearchUrl(post.location || venue)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex h-14 items-center justify-center rounded-full bg-card px-6 font-semibold text-ink"
+                        >
+                            Cómo llegar
+                        </a>
+                        {post.url && (
+                            <a
+                                href={post.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex h-14 items-center justify-center gap-2 rounded-full bg-card px-5 font-semibold text-ink"
+                            >
+                                <InstagramLogoIcon className="size-6" weight="bold" />
+                                Ver en Instagram
+                            </a>
+                        )}
+                    </div>
+
+                    {post.caption && (
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => setShowCaption((v) => !v)}
+                                aria-expanded={showCaption}
+                                className="flex items-center gap-1.5 text-sm font-semibold text-anil"
+                            >
+                                {showCaption ? "Ocultar descripción" : "Ver descripción"}
+                                <CaretDownIcon className={clsx("size-4 transition-transform", showCaption && "rotate-180")} weight="bold" />
+                            </button>
+                            {showCaption && (
+                                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink/85">{post.caption}</p>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </Dialog>
+    );
 };
 
-/** First upcoming date (with optional time) for an event. */
-const getPrimaryDate = (event: PostData) => {
-    const dates = [...(event.dates ?? [])].sort();
-    if (dates.length === 0) return null;
-    const today = isoToday();
-    const pick = dates.find((d) => d.slice(0, 10) >= today) ?? dates[0];
-    const date = parseLocalDate(pick);
-    if (Number.isNaN(date.getTime())) return null;
-    const time = pick.length >= 16 && pick[10] === "T" ? pick.slice(11, 16) : null;
-    return { date, time };
-};
-
-/** Google Calendar "add event" template URL. */
-const googleCalendarUrl = (event: PostData, date: Date, time: string | null) => {
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const day = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
-    const stamp = (d: Date) => `${day(d)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-    let dates: string;
-    if (time) {
-        const end = new Date(date.getTime() + 2 * 60 * 60 * 1000);
-        dates = `${stamp(date)}/${stamp(end)}`;
-    } else {
-        const end = new Date(date.getTime() + 24 * 60 * 60 * 1000);
-        dates = `${day(date)}/${day(end)}`;
-    }
-    const params = new URLSearchParams({
-        action: "TEMPLATE",
-        text: event.title || "Evento",
-        dates,
-        details: event.caption || "",
-        location: event.location || "",
-    });
-    return `https://calendar.google.com/calendar/render?${params.toString()}`;
-};
-
-interface EventModalProps {
+/**
+ * Back-compat wrapper for screens that still pass `isOpen`/`onOpenChange`
+ * (e.g. Semanales): forwards to the shared sheet.
+ */
+export const EventModal = ({
+    event,
+    isOpen,
+    onOpenChange,
+}: {
     event: PostData;
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
-}
+}) => {
+    const open = useOpenEvent();
+    const shownRef = useRef(false);
 
-export const EventModal = ({ event, isOpen, onOpenChange }: EventModalProps) => {
-    const { title, images, tags, location, price, owner, url, caption } = event;
-    const isLiked = useIsLiked(event);
-    const isMobile = useMediaQuery("(max-width: 640px)");
-    const navigate = useNavigate();
-    const [expanded, setExpanded] = useState(false);
-    const [datesOpen, setDatesOpen] = useState(false);
-    const captionLong = !!caption && (caption.length > 180 || caption.split("\n").length > 4);
+    useEffect(() => {
+        if (isOpen) openEvent(event);
+    }, [isOpen, event]);
 
-    const ongoing = getOngoingLabel(event.dates, event.endsOn);
-    const primary = getPrimaryDate(event);
-    const allDates = [...(event.dates ?? [])].sort();
-    const hasMultipleDates = allDates.length > 1;
-    let dateText: string | null = null;
-    let DateIcon = Calendar;
-    if (ongoing) {
-        dateText = ongoing.text;
-        DateIcon = ongoing.kind !== "until" ? ArrowsRotateLeft : Calendar;
-        if (ongoing.kind === "weekly") {
-            const recurrenceDays = getRecurrenceDays(event.dates);
-            if (recurrenceDays) dateText = formatRecurrenceLong(recurrenceDays);
-            const endLabel = getRecurrenceEndLabel(event.dates, event.endsOn);
-            if (endLabel) dateText += ` · hasta el ${endLabel}`;
+    // Report the close only after the sheet has actually shown this event.
+    useEffect(() => {
+        if (open?.post === event) {
+            shownRef.current = true;
+        } else if (shownRef.current) {
+            shownRef.current = false;
+            if (isOpen) onOpenChange(false);
         }
-    } else if (primary) {
-        const d = primary.date;
-        const month = d.toLocaleDateString("es-MX", { month: "long" });
-        dateText =
-            `${capitalize(WEEKDAYS[d.getDay()])} ${d.getDate()} de ${month}` +
-            (primary.time ? ` · ${primary.time}` : "");
-    }
+    }, [open, event, isOpen, onOpenChange]);
 
-    const gcalHref = primary ? googleCalendarUrl(event, primary.date, primary.time) : null;
-    const mapsHref = location
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`
-        : null;
-
-    return (
-        <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange} variant="blur">
-            <Modal.Container size={ "lg"} placement="auto">
-                <Modal.Dialog className={isMobile ? "border-2 border-default-200 rounded-3xl m-0 p-0" : " m-0 p-0"}>
-                    <Modal.Body className="flex flex-col p-0">
-                        {/* Sticky back button: stays pinned while the modal scrolls. */}
-                        <div className="pointer-events-none sticky top-0 z-20 h-0">
-                            <button
-                                type="button"
-                                aria-label="Regresar"
-                                onClick={() => onOpenChange(false)}
-                                className="pointer-events-auto absolute left-3 top-3 flex size-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/70"
-                            >
-                                <ArrowLeft className="size-5" />
-                            </button>
-                        </div>
-                        <div className="relative">
-                            <img
-                                alt={title}
-                                className={`h-auto w-full ${isMobile ? "" : "rounded-t-2xl"}`}
-                                src={images[0]}
-                            />
-                        </div>
-
-                        <div className="flex flex-col gap-5 px-4 pb-2 pt-5">
-                            <div className="flex flex-col gap-1.5">
-                                <h2 className="text-h3">{title}</h2>
-                                {tags && tags.length > 0 && (
-                                    <div className="flex flex-wrap gap-1.5 text-sm text-muted">
-                                        {tags.map((tag) => (
-                                            <span key={tag}>#{tag}</span>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Details card */}
-                            {(dateText || price || location) && (
-                                <Surface
-                                    variant="secondary"
-                                    className="divide-y divide-default-200 overflow-hidden rounded-2xl"
-                                >
-                                    {dateText && (
-                                        <div className="flex flex-col gap-2 px-4 py-3">
-                                            <div className="flex items-center justify-between gap-3">
-                                                <span className="flex items-center gap-2.5 text-sm font-medium">
-                                                    <DateIcon className="size-4 shrink-0" style={{ color: "var(--accent)" }} />
-                                                    {dateText}
-                                                </span>
-                                                {gcalHref && (
-                                                    <a
-                                                        href={gcalHref}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="shrink-0 text-sm font-semibold"
-                                                        style={{ color: "var(--accent)" }}
-                                                    >
-                                                        + Calendario
-                                                    </a>
-                                                )}
-                                            </div>
-                                            {hasMultipleDates && (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setDatesOpen((v) => !v)}
-                                                        className="w-fit pl-[26px] text-xs font-semibold"
-                                                        style={{ color: "var(--accent)" }}
-                                                    >
-                                                        {datesOpen
-                                                            ? "Ver menos"
-                                                            : `Ver ${allDates.length} fechas`}
-                                                    </button>
-                                                    {datesOpen && (
-                                                        <ul className="flex flex-col gap-1.5 pl-[26px] pt-1 text-sm text-foreground/85">
-                                                            {allDates.map((s) => (
-                                                                <li key={s} className="flex items-center gap-2">
-                                                                    <span
-                                                                        className="size-1.5 shrink-0 rounded-full"
-                                                                        style={{ backgroundColor: "var(--accent)" }}
-                                                                    />
-                                                                    {formatDateEntry(s)}
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    )}
-                                                </>
-                                            )}
-                                        </div>
-                                    )}
-                                    {price && (
-                                        <div className="flex items-start gap-2.5 px-4 py-3 text-sm font-medium">
-                                            <Ticket className="mt-0.5 size-4 shrink-0" style={{ color: "var(--accent)" }} />
-                                            <span className="min-w-0 whitespace-pre-line">{price}</span>
-                                        </div>
-                                    )}
-                                    {location && (
-                                        <div className="flex items-center justify-between gap-3 px-4 py-3">
-                                            <span className="flex items-center gap-2.5 text-sm font-medium">
-                                                <MapPin className="size-4 shrink-0" style={{ color: "var(--accent)" }} />
-                                                {location}
-                                            </span>
-                                            {mapsHref && (
-                                                <a
-                                                    href={mapsHref}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="shrink-0 text-sm font-semibold"
-                                                    style={{ color: "var(--accent)" }}
-                                                >
-                                                    Cómo llegar
-                                                </a>
-                                            )}
-                                        </div>
-                                    )}
-                                </Surface>
-                            )}
-
-                            {/* Description */}
-                            {caption && (
-                                <div className="flex flex-col gap-1.5">
-                                    <h3 className="text-sm font-semibold text-muted">De qué va</h3>
-                                    <p
-                                        className={`text-sm leading-relaxed text-foreground/85 ${expanded || !captionLong ? "whitespace-pre-line" : "line-clamp-4 whitespace-pre-line"}`}
-                                    >
-                                        {caption}
-                                    </p>
-                                    {captionLong && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setExpanded((v) => !v)}
-                                            className="w-fit text-sm font-semibold"
-                                            style={{ color: "var(--accent)" }}
-                                        >
-                                            {expanded ? "menos" : "más"}
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Organizer */}
-                            <Surface
-                                variant="secondary"
-                                role={owner?.username ? "button" : undefined}
-                                tabIndex={owner?.username ? 0 : undefined}
-                                onClick={() => {
-                                    if (!owner?.username) return;
-                                    onOpenChange(false);
-                                    navigate(`/eventos/${owner.username}`);
-                                }}
-                                onKeyDown={(e) => {
-                                    if (!owner?.username) return;
-                                    if (e.key === "Enter" || e.key === " ") {
-                                        e.preventDefault();
-                                        onOpenChange(false);
-                                        navigate(`/eventos/${owner.username}`);
-                                    }
-                                }}
-                                className={`flex items-center gap-3 rounded-2xl p-3${owner?.username ? " cursor-pointer" : ""}`}
-                            >
-                                <Avatar className="size-11">
-                                    <Avatar.Image
-                                        alt={owner?.fullName || owner?.username || "User"}
-                                        src={owner?.profilePicUrl}
-                                        loading="lazy"
-                                    />
-                                    <Avatar.Fallback>{initials(owner)}</Avatar.Fallback>
-                                </Avatar>
-                                <div className="flex flex-col">
-                                    <span className="text-sm font-semibold">
-                                        {owner?.fullName || owner?.username}
-                                    </span>
-                                    <span className="text-xs text-muted">@{owner?.username}</span>
-                                </div>
-                            </Surface>
-                        </div>
-                    </Modal.Body>
-                    <Modal.Footer className="flex items-center gap-2 pb-4 px-4">
-                        {url && (
-                            <Button
-                                className="flex-1"
-                                onPress={() => window.open(url, "_blank", "noopener,noreferrer")}
-                            >
-                                <InstagramLogoIcon weight="bold" />
-                                Ver publicación original
-                            </Button>
-                        )}
-                        <ToggleButton
-                            isIconOnly
-                            aria-label="Me gusta"
-                            isSelected={isLiked}
-                            onChange={() => toggleLike(event)}
-                        >
-                            {({ isSelected: selected }) =>
-                                selected ? <HeartFill /> : <Heart />
-                            }
-                        </ToggleButton>
-                    </Modal.Footer>
-                </Modal.Dialog>
-            </Modal.Container>
-        </Modal.Backdrop>
-    );
+    return null;
 };
